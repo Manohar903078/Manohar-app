@@ -74,7 +74,7 @@ function render() {
   document.querySelectorAll("pre[data-hl]").forEach((p) => { p.innerHTML = hl(p.textContent); p.removeAttribute("data-hl"); });
   if (S.view === "login") return;
   const f = $("[data-after]"); if (f) new Function("return " + f.dataset.after)()();
-  showAd();
+  showAd(); kbFit();
 }
 
 // ---------- ADS (small banner, only on browsing screens; never in quiz/compiler/program/chat/settings) ----------
@@ -225,23 +225,62 @@ function progTopics() {
   return hdr("Programs · " + total) + `<div class="list"><button class="row" onclick="PS.topic=0;PS.q='';PS.page=0;go('plist',0)"><div class="em">🔎</div><div class="tx"><b>All programs</b><small>Search across all ${total}</small></div></button>${P.map((t) => `<button class="row" onclick="PS.topic=${t.no};PS.q='';PS.page=0;go('plist',${t.no})"><div class="em">${String(t.no).padStart(2, "0")}</div><div class="tx"><b>${esc(t.title)}</b><small>${t.level} · Q${t.range[0]}–${t.range[1]}${have[t.no] ? ` · ${have[t.no]} with solutions` : ""}</small></div></button>`).join("")}</div>`;
 }
 const PS = { topic: 0, q: "", page: 0 }, PPER = 25;
-function plistItems() {
-  const terms = PS.q.toLowerCase().split(/\s+/).filter(Boolean), base = D.pq.items.filter((x) => !PS.topic || x.topic === PS.topic);
-  if (!terms.length) return base;
-  const code = new Map(D.prog.map((p) => [p.id, p.code.toLowerCase()]));
-  const inQ = base.filter((x) => { const t = (x.id + " " + x.q).toLowerCase(); return terms.every((w) => t.includes(w)); });
-  const seen = new Set(inQ.map((x) => x.id));
-  const inCode = base.filter((x) => !seen.has(x.id) && terms.every((w) => ((x.q + " " + (code.get(x.id) || "")).toLowerCase()).includes(w)));
-  return inQ.concat(inCode);
+const PSTOP = new Set("a an the to of and or in on for with using use by from is are be it its this that write program programs c code simple given test least three different sample inputs input check before processing invalid display print show find whether number numbers".split(" "));
+const pstem = (w) => (w.length > 4 && /(ing|ed)$/.test(w) ? w.replace(/(ing|ed)$/, "") : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+const ptok = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean);
+let PIDX = null;
+function plIndex() {
+  if (PIDX) return PIDX;
+  const code = new Map(D.prog.map((p) => [p.id, p.code]));
+  PIDX = D.pq.items.map((x) => ({ x, qs: new Set(ptok(x.q).map(pstem)), cs: new Set(ptok(code.get(x.id) || "").map(pstem)), qn: ptok(x.q).join(" ") }));
+  return PIDX;
 }
-function progList() {
-  PS.topic = S.arg || 0;
-  const t = PS.topic ? D.pq.topics.find((x) => x.no === PS.topic) : null, all = plistItems(), pages = Math.max(1, Math.ceil(all.length / PPER));
+function plistItems() {
+  const base = D.pq.items.filter((x) => !PS.topic || x.topic === PS.topic);
+  const raw = PS.q.trim(); if (!raw) return base;
+  const idn = raw.replace(/^#?\s*(?:program\s*)?/i, "");
+  if (/^\d+$/.test(idn)) { const n = +idn, hit = base.filter((x) => String(x.id) === idn); if (hit.length) return hit; }
+  const all = ptok(raw), full = all.join(" "), terms = all.filter((w) => !PSTOP.has(w)).map(pstem), use = terms.length ? terms : all.map(pstem);
+  const out = [];
+  for (const e of plIndex()) {
+    if (PS.topic && e.x.topic !== PS.topic) continue;
+    let score = 0;
+    if (e.qn === full) score = 100;
+    else if (full.length > 3 && (e.qn.includes(full) || full.includes(e.qn))) score = 50;
+    else {
+      let m = 0, c = 0;
+      use.forEach((w, i) => {
+        const last = i === use.length - 1, has = (set) => set.has(w) || (last && w.length >= 3 && [...set].some((t) => t.startsWith(w)));
+        if (has(e.qs)) m++; else if (has(e.cs)) c++;
+      });
+      score = (m + c * 0.5) / use.length;
+      if (score < (use.length <= 2 ? 0.5 : 0.6)) continue;
+    }
+    out.push([score, e.x]);
+  }
+  if (!out.length) {   // relaxed fallback: any word (or word start) of the query found in question or code
+    for (const e of plIndex()) {
+      if (PS.topic && e.x.topic !== PS.topic) continue;
+      let m = 0; for (const w of use) { const hit = (set) => set.has(w) || (w.length >= 3 && [...set].some((t) => t.startsWith(w) || w.startsWith(t) && t.length >= 4)); if (hit(e.qs)) m++; else if (hit(e.cs)) m += 0.5; }
+      if (m > 0) out.push([m / use.length, e.x]);
+    }
+  }
+  return out.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map((r) => r[1]);
+}
+function plBody() {
+  const all = plistItems(), pages = Math.max(1, Math.ceil(all.length / PPER));
   PS.page = Math.min(PS.page, pages - 1);
   const items = all.slice(PS.page * PPER, PS.page * PPER + PPER), solved = new Set(D.prog.map((p) => p.id));
-  return hdr(t ? esc(t.title) : "All programs") + `<input class="field search" placeholder="🔍 Search programs… (e.g. palindrome)" value="${esc(PS.q)}" onchange="PS.q=this.value;PS.page=0;render()">
-  <div class="list">${items.map((x) => `<button class="row" onclick="go('prog',${x.id})"><div class="em" style="font-size:14px;font-weight:700">${x.id}</div><div class="tx"><b style="font-weight:500">${esc(x.q)}</b></div><span class="badge ${S.done[x.id] ? "ok" : ""}">${S.done[x.id] ? "✓" : solved.has(x.id) ? "Code" : "Try"}</span></button>`).join("") || `<p class="muted" style="padding:0 18px">No programs found.</p>`}</div>
-  <div class="pager"><button class="btn sec" ${PS.page ? "" : "disabled"} onclick="PS.page--;render();scrollTo(0,0)">← Prev</button><span class="muted">${PS.page + 1} / ${pages}</span><button class="btn sec" ${PS.page < pages - 1 ? "" : "disabled"} onclick="PS.page++;render();scrollTo(0,0)">Next →</button></div>`;
+  return `<div class="list">${items.map((x) => `<button class="row" onclick="go('prog',${x.id})"><div class="em" style="font-size:14px;font-weight:700">${x.id}</div><div class="tx"><b style="font-weight:500">${esc(x.q)}</b></div><span class="badge ${S.done[x.id] ? "ok" : ""}">${S.done[x.id] ? "✓" : solved.has(x.id) ? "Code" : "Try"}</span></button>`).join("") || `<p class="muted" style="padding:0 18px">No programs found. Try fewer or different words.</p>`}</div>
+  <div class="pager"><button class="btn sec" ${PS.page ? "" : "disabled"} onclick="PS.page--;plRefresh();scrollTo(0,0)">← Prev</button><span class="muted">${PS.page + 1} / ${pages}</span><button class="btn sec" ${PS.page < pages - 1 ? "" : "disabled"} onclick="PS.page++;plRefresh();scrollTo(0,0)">Next →</button></div>`;
+}
+let plTimer = 0;
+window.plRefresh = () => { const b = $("#plbody"); if (b) b.innerHTML = plBody(); };
+window.plType = (v) => { PS.q = v; PS.page = 0; clearTimeout(plTimer); plTimer = setTimeout(plRefresh, 120); };
+function progList() {
+  PS.topic = S.arg || 0;
+  const t = PS.topic ? D.pq.topics.find((x) => x.no === PS.topic) : null;
+  return hdr(t ? esc(t.title) : "All programs") + `<input class="field search" placeholder="🔍 Search programs… (e.g. palindrome, or paste the full question)" value="${esc(PS.q)}" oninput="plType(this.value)" autocomplete="off"><div id="plbody">${plBody()}</div>`;
 }
 function progView() {
   const q = D.pq.items.find((x) => x.id === S.arg), p = D.prog.find((x) => x.id === q.id);
@@ -255,7 +294,24 @@ window.runProg = (id) => { const p = D.prog.find((x) => x.id === id); S.ctx = id
 window.openIn = (id) => { const p = D.prog.find((x) => x.id === id); S.ctx = id; S.code = { code: p ? p.code : `#include <stdio.h>\n\nint main(void)\n{\n    /* ${D.pq.items.find((x) => x.id === id).q.replace(/\*\//g, "")} */\n\n    return 0;\n}\n`, stdin: "" }; go("compiler", "ctx"); };
 
 // ---------- COMPILER (full page editor + full screen interactive terminal) ----------
-const TEMPLATE = `#include <stdio.h>\n\nint main(void)\n{\n    printf("Hello, World!\\n");\n    return 0;\n}\n`;
+
+// ---------- keep the compiler's button row (Tab { } ( ) ; ...) just above the on-screen keyboard ----------
+function kbFit() {
+  try {
+    const a = document.getElementById("app"), vv = window.visualViewport; if (!a) return;
+    if (!vv || !a.classList.contains("full")) { ["position", "left", "right", "top", "height", "width", "zIndex"].forEach((k) => (a.style[k] = "")); document.documentElement.style.overflow = ""; return; }
+    // fixed box that always equals the part of the screen above the keyboard -> button row sits right on top of the keyboard
+    a.style.position = "fixed"; a.style.left = "0"; a.style.right = "0"; a.style.width = "100%"; a.style.zIndex = "5";
+    a.style.top = Math.round(vv.offsetTop) + "px"; a.style.height = Math.round(vv.height) + "px";
+    document.documentElement.style.overflow = "hidden";
+  } catch (e) {}
+}
+document.addEventListener("focusin", () => { kbFit(); setTimeout(kbFit, 120); setTimeout(kbFit, 350); setTimeout(kbFit, 700); });
+document.addEventListener("focusout", () => { setTimeout(kbFit, 120); setTimeout(kbFit, 400); setTimeout(kbFit, 800); });
+setInterval(() => { const a = document.getElementById("app"); if (a && a.classList.contains("full")) kbFit(); }, 400);
+if (window.visualViewport) { visualViewport.addEventListener("resize", kbFit); visualViewport.addEventListener("scroll", kbFit); }
+window.addEventListener("orientationchange", () => setTimeout(kbFit, 300));
+const TEMPLATE = `#include <stdio.h>\n#include <conio.h>\n\nvoid main()\n{\n    clrscr();\n    printf("Hello, World!");\n    getch();\n}\n`;
 const SYMS = ["{", "}", "(", ")", "[", "]", ";", '"', "'", "<", ">", "#", "&", "*", "=", "+", "-", "/", "\\", "%", "!", ",", ".", "|"];
 function compilerView() {
   const c = S.code || LS.get("code", { code: TEMPLATE, stdin: "" });
@@ -419,12 +475,31 @@ function samplePaper(n) {
 }
 
 // ---------- boot ----------
+async function loadProgs() {
+  // programs are stored in 5 smaller files (programs1..5.json); fall back to the old single file
+  try {
+    const parts = await Promise.all([1, 2, 3, 4, 5].map((i) => jget("/data/programs" + i + ".json")));
+    const all = [].concat(...parts);
+    if (all.length > 1000) return all;
+  } catch (e) {}
+  return jget("/data/programs.json");
+}
 (async function boot() {
   applyTheme();
   $("#app").innerHTML = `<div style="display:grid;place-items:center;height:100vh"><div class="ring" style="--p:60"><div>…</div></div></div>`;
   try {
-    const [th, pq, pr, iq] = await Promise.all([jget("/data/theory.json"), jget("/data/practice_q.json"), jget("/data/programs.json"), jget("/data/interview_q.json")]);
+    const [th, pq, pr, iq] = await Promise.all([jget("/data/theory.json"), jget("/data/practice_q.json"), loadProgs(), jget("/data/interview_q.json")]);
     D.theory = th; D.pq = pq; D.prog = pr; D.iq = iq;
+    // add realloc() and free() to the Dynamic Memory Allocation topic (same style as malloc()/calloc()), only if they are not there yet
+    try {
+      const dm = D.theory.find((t) => /dynamic memory/i.test(t.title));
+      if (dm) {
+        if (!/realloc\(\)/i.test(dm.html)) dm.html += '<p><b>realloc():</b>- | Header file: &lt;alloc.h&gt;</p><p>It is used to change (increase or decrease) the size of a memory block that was already allocated by malloc() or calloc(). The old values are kept.</p><pre class="code">sy:-   void *realloc(void *ptr, size_t newsize);\n\neg:   p=(int *)realloc(p, n*sizeof(int));  //resize the block to n locations</pre><p>NOTE:- If the block cannot be extended in the same place, realloc() allocates a new block, copies the old data into it and frees the old block. It returns NULL if memory is not available.</p>';
+        if (!/<b>free\(\)/i.test(dm.html)) dm.html += '<p><b>free():</b>- | Header file: &lt;alloc.h&gt;</p><p>It is used to release (de-allocate) the memory that was allocated by malloc(), calloc() or realloc(), so that the memory can be used again.</p><pre class="code">sy:-   void free(void *ptr);\n\neg:   free(p);\n      p=NULL;   //good practice: avoids a dangling pointer</pre><p>NOTE:- Pass free() only the pointer returned by malloc(), calloc() or realloc(). Freeing the same pointer twice is an error.</p>';
+        if (dm.quiz && !dm.quiz.some((q) => /realloc/i.test(q.q))) dm.quiz.push({ q: "Function used to change the size of already allocated memory…", opts: ["realloc()", "malloc()", "free()", "sizeof()"], a: 0 });
+      }
+    } catch (e) {}
+    D.theory.forEach((t) => { if (/calloc\(\)/.test(t.html) && /malloc\(\)/.test(t.html) && !/realloc\(\):/.test(t.html)) t.html += "<p><b>realloc():</b>- | &lt;alloc.h&gt;</p><p>It is used to change (increase or decrease) the size of a memory block which was already allocated by malloc() or calloc(). The old values are kept.</p><pre class=\"code\">sy:-   void *realloc(void *ptr, size_t newsize);\n\neg:   p=(int *)realloc(p, n*sizeof(int));</pre><p>NOTE:- realloc() may move the block to a new place, so always store the returned address in the pointer. If memory is not available it returns NULL. If ptr is NULL, realloc() works like malloc().</p><p><b>free():</b>- | &lt;alloc.h&gt;</p><p>It is used to release (de-allocate) the memory which was allocated by malloc(), calloc() or realloc(), so that it can be used again.</p><pre class=\"code\">sy:-   void free(void *ptr);\n\neg:   free(p);</pre><p>NOTE:- Free only that memory which was allocated dynamically. Do not free the same pointer twice. After free(p) the pointer p becomes a dangling pointer, so assign p=NULL.</p><h4>Program (malloc, realloc and free)</h4><pre class=\"code\">#include &lt;stdio.h&gt;\n#include &lt;conio.h&gt;\n#include &lt;stdlib.h&gt;\nvoid main()\n{\n    int *p, n, i, sum = 0;\n    clrscr();\n    printf(\"Enter number of elements : \");\n    scanf(\"%d\", &amp;n);\n    p = (int *)malloc(n * sizeof(int));      /* step 1: allocate for n integers */\n    if (p == NULL)\n    {\n        printf(\"Memory not available\");\n        getch();\n        exit(0);\n    }\n    printf(\"Enter %d numbers : \", n);\n    for (i = 0; i &lt; n; i++)\n        scanf(\"%d\", &amp;p[i]);\n    n = n + 2;                                /* step 2: need 2 more locations */\n    p = (int *)realloc(p, n * sizeof(int));   /* old values are kept */\n    printf(\"Enter 2 more numbers : \");\n    scanf(\"%d %d\", &amp;p[n - 2], &amp;p[n - 1]);\n    for (i = 0; i &lt; n; i++)\n        sum = sum + p[i];\n    printf(\"Sum of %d numbers = %d\", n, sum);\n    free(p);                                  /* step 3: release the memory */\n    p = NULL;\n    getch();\n}\n</pre>"; });
     const noLab = (s) => String(s).replace(/\s*\((?:college )?lab programs?\)\s*$/i, ""); D.pq.items.forEach((x) => (x.q = noLab(x.q))); D.prog.forEach((x) => { if (x.q) x.q = noLab(x.q); });
     try { D.ia = await jget("/data/interview_a.json"); } catch {}
     try { D.col = await jget("/data/college.json"); } catch {}
