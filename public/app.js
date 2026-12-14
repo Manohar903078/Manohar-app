@@ -431,28 +431,39 @@ function paperText(p, college, uni) {
   p.parts.forEach((pt) => { n = 0; L.push(pt.name, pt.note, ""); if (pt.units) pt.units.forEach((u) => { n++; L.push(u.unit, `${n}. (a) ${u.either[0]}`, "   OR", `   (b) ${u.either[1]}`, ""); }); else pt.qs.forEach((q) => L.push(`${++n}. ${q}`)); L.push(""); });
   return L.join("\n");
 }
+const UNI_SITES = [[/jntu.*k|kakinada/i, "https://jntuk.edu.in"], [/jntu.*a|anantapur/i, "https://jntua.ac.in"], [/jntu.*gv|gurajada|vizianagaram/i, "https://jntugv.edu.in"], [/venkateswara|svu/i, "https://svuniversity.edu.in"], [/andhra univ/i, "https://andhrauniversity.edu.in"], [/nagarjuna/i, "https://www.nagarjunauniversity.ac.in"], [/rayalaseema/i, "https://rayalaseemauniversity.ac.in"], [/krishna/i, "https://krishnauniversity.ac.in"], [/adikavi|nannaya/i, "https://www.aknu.edu.in"]];
+function paperLinksHtml(uniName, collegeName, isAP) {
+  const gq = (t) => "https://www.google.com/search?q=" + encodeURIComponent(t);
+  const site = (UNI_SITES.find((x) => x[0].test(uniName || "")) || [])[1];
+  const kind = CS.kind;
+  const btns = [];
+  if (site) btns.push(`<a class="btn" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="${site}">🏛️ ${esc(uniName)} official site</a>`);
+  btns.push(`<a class="btn ${site ? "sec" : ""}" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="${gq((uniName || collegeName) + " " + kind + " C programming previous question papers")}">🔎 Previous question papers</a>`);
+  if (collegeName) btns.push(`<a class="btn sec" style="text-decoration:none;text-align:center" target="_blank" rel="noopener" href="${gq(collegeName + " " + kind + " question papers C programming")}">🎓 ${esc(collegeName)} papers</a>`);
+  return `<div class="card"><h3>📚 Previous year papers</h3><p class="muted" style="font-size:13px">${isAP ? "Papers are set by your university, so open your university's page." : "Search the papers of your university / college."} They open in your browser (internet needed).</p><div style="display:grid;gap:10px;margin-top:10px">${btns.join("")}</div></div>`;
+}
 function collegeView() {
   const ap = CS.state === "Andhra Pradesh", n = CS.name.trim(), col = D.col;
   const unis = apUnis(); if (ap && !unis.find((u) => u.id === CS.uni) && unis.length) CS.uni = unis[0].id;
   const form = `<div class="card"><h3>Your college details</h3>
   <label class="muted">State</label><select class="field" onchange="CS.state=this.value;CS.shown=false;saveCS();render()"><option ${ap ? "selected" : ""}>Andhra Pradesh</option><option ${ap ? "" : "selected"}>Other state</option></select>
+  ${ap && col ? `<label class="muted">Your university</label><select class="field" onchange="CS.uni=this.value;CS.shown=false;saveCS()">${unis.map((u) => `<option value="${u.id}" ${u.id === CS.uni ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>` : ""}
   <label class="muted">College name</label><input class="field" id="cn" placeholder="Enter your college name" value="${esc(CS.name)}" oninput="CS.name=this.value">
   <label class="muted">Course</label><div class="btns" style="margin:6px 0 12px"><button class="btn ${CS.kind === "B.Tech" ? "" : "sec"}" onclick="CS.kind='B.Tech';CS.shown=false;render()">B.Tech</button><button class="btn ${CS.kind === "Degree" ? "" : "sec"}" onclick="CS.kind='Degree';CS.shown=false;render()">Degree</button></div>
-  ${ap && col ? `<label class="muted">Your university</label><select class="field" onchange="CS.uni=this.value;CS.shown=false;saveCS()">${unis.map((u) => `<option value="${u.id}" ${u.id === CS.uni ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>` : ""}
   <div class="btns" style="margin:14px 0 0"><button class="btn" style="width:100%" onclick="showCollege()">Show</button></div></div>`;
   if (!CS.shown || !n) return hdr("Your College 🎓") + form;
   const kind = CS.kind;
   if (ap && col) {
     const u = col.unis.find((x) => x.id === CS.uni) || col.unis[0], papers = col.papers[kind], p = papers[CS.set % papers.length];
     return hdr("Your College 🎓") + form + `<div class="card"><h3>${esc(n)}</h3><p class="muted">${esc(kind)} · ${esc(u.short)} · C Programming</p></div>
-    <div class="card"><h3>📄 Model question paper</h3><p class="muted" style="font-size:13px">Prepared in the typical exam pattern of ${esc(kind)} C Programming. It is a practice (model) paper, not an official past paper of the university.</p>
+    ${paperLinksHtml(u.name, n, true)}<div class="card"><h3>📄 Model question paper</h3><p class="muted" style="font-size:13px">Prepared in the typical exam pattern of ${esc(kind)} C Programming. It is a practice (model) paper, not an official past paper of the university.</p>
     <div class="btns" style="margin:10px 0">${papers.map((_, i) => `<button class="btn ${i === CS.set % papers.length ? "" : "sec"}" onclick="CS.set=${i};saveCS();render()">Paper ${i + 1}</button>`).join("")}</div>
     ${paperHtml(p, n, u.name)}
     <div class="btns" style="margin:14px 0 0"><button class="btn" onclick="printPaper()">⬇️ Download PDF</button><button class="btn sec" onclick="downloadTxt()">⬇️ Download text</button></div></div>
     <div class="card"><h3>⭐ Important questions</h3>${col.important[kind].map((g) => `<h4 style="margin:14px 0 6px;color:var(--accent)">${esc(g.unit)}</h4><ol style="padding-left:20px;line-height:1.6;margin:0">${g.qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>`).join("")}
     <div class="btns" style="margin:14px 0 0"><button class="btn sec" onclick="downloadQ()">⬇️ Download questions</button></div></div>`;
   }
-  return hdr("Your College 🎓") + form + `<div class="card"><h3>${esc(n)}</h3><p class="muted">${esc(kind)} · C Programming</p><h3 style="margin-top:14px">⭐ Important questions</h3><ol style="padding-left:20px;line-height:1.6">${COLLEGE_Q.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
+  return hdr("Your College 🎓") + form + paperLinksHtml("", n, false) + `<div class="card"><h3>${esc(n)}</h3><p class="muted">${esc(kind)} · C Programming</p><h3 style="margin-top:14px">⭐ Important questions</h3><ol style="padding-left:20px;line-height:1.6">${COLLEGE_Q.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
   <div class="btns" style="margin:14px 0 0"><button class="btn sec" onclick="downloadQ()">⬇️ Download questions</button></div></div>
   <div class="card"><h3>📄 Sample question paper</h3><pre style="white-space:pre-wrap;font-family:inherit;background:var(--card2);color:var(--text)">${esc(samplePaper(n))}</pre><div class="btns" style="margin:14px 0 0"><button class="btn sec" onclick="downloadTxt()">⬇️ Download text</button></div></div>`;
 }
