@@ -288,8 +288,16 @@ function progView() {
   return hdr(`Program ${q.id}`) + `<div class="card"><div class="q">${esc(q.q)}</div></div>` + (p
     ? `<div class="card"><h3>💻 Code</h3><pre>${hl(p.code)}</pre>${p.stdin ? `<div class="muted">Sample input:</div><pre>${esc(p.stdin)}</pre>` : ""}<h3>📤 Sample output</h3><pre class="out">${esc(p.output)}</pre></div>`
     : `<div class="card"><p class="muted">The solution for this question is being added. Try writing it yourself in the compiler!</p></div>`) +
-    `<div class="btns">${p ? `<button class="btn" onclick="runProg(${q.id})">▶ Run</button><button class="btn sec" onclick="openIn(${q.id})">✏️ Edit & run</button>` : `<button class="btn" onclick="openIn(${q.id})">✏️ Write it yourself</button>`}</div><div class="btns">${q.id > 1 ? `<button class="btn sec" onclick="go('prog',${q.id - 1},false)">← Prev</button>` : ""}${q.id < D.pq.items[D.pq.items.length - 1].id ? `<button class="btn sec" onclick="go('prog',${q.id + 1},false)">Next →</button>` : ""}</div>`;
+    `<div class="btns">${p ? `<button class="btn" onclick="runProg(${q.id})">▶ Run</button><button class="btn sec" onclick="openIn(${q.id})">✏️ Edit & run</button>${p.logic ? `<button class="btn sec" id="lgb" onclick="toggleLogic()">💡 Logic</button>` : ""}` : `<button class="btn" onclick="openIn(${q.id})">✏️ Write it yourself</button>`}</div><div class="btns">${q.id > 1 ? `<button class="btn sec" onclick="go('prog',${q.id - 1},false)">← Prev</button>` : ""}${q.id < D.pq.items[D.pq.items.length - 1].id ? `<button class="btn sec" onclick="go('prog',${q.id + 1},false)">Next →</button>` : ""}</div>` + (p && p.logic ? logicCard(p.logic) : "");
 }
+function logicCard(g) {
+  const li = (t) => { const m = /^(Step\s*\d+)\s*[:.\-]\s*(.*)$/i.exec(t); return m ? `<li><b>${esc(m[1])}:</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
+  return `<div class="card" id="lgc" style="display:none"><h3>💡 Logic</h3>
+    ${g.aim ? `<p><b>Aim:</b> ${esc(g.aim)}</p>` : ""}${g.logic ? `<p><b>Logic:</b> ${esc(g.logic)}</p>` : ""}
+    ${g.steps && g.steps.length ? `<h4 style="margin:12px 0 6px;color:var(--accent)">Steps</h4><ul style="padding-left:18px;line-height:1.6;margin:0">${g.steps.map(li).join("")}</ul>` : ""}
+    ${g.notes && g.notes.length ? `<h4 style="margin:12px 0 6px;color:var(--accent)">Notes</h4><ul style="padding-left:18px;line-height:1.6;margin:0">${g.notes.map((n) => `<li><code>${esc(n[0])}</code> — ${esc(n[1])}</li>`).join("")}</ul>` : ""}</div>`;
+}
+window.toggleLogic = () => { const c = document.getElementById("lgc"), b = document.getElementById("lgb"); if (!c) return; const open = c.style.display === "none"; c.style.display = open ? "" : "none"; if (b) b.classList.toggle("sec", !open); if (open) c.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 window.runProg = (id) => { const p = D.prog.find((x) => x.id === id); S.ctx = id; termOpen(p.code, `Program ${id}`, id); };
 window.openIn = (id) => { const p = D.prog.find((x) => x.id === id); S.ctx = id; S.code = { code: p ? p.code : `#include <stdio.h>\n\nint main(void)\n{\n    /* ${D.pq.items.find((x) => x.id === id).q.replace(/\*\//g, "")} */\n\n    return 0;\n}\n`, stdin: "" }; go("compiler", "ctx"); };
 
