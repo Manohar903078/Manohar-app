@@ -231,41 +231,45 @@ const ptok = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" 
 let PIDX = null;
 function plIndex() {
   if (PIDX) return PIDX;
-  const code = new Map(D.prog.map((p) => [p.id, p.code]));
-  PIDX = D.pq.items.map((x) => ({ x, qs: new Set(ptok(x.q).map(pstem)), cs: new Set(ptok(code.get(x.id) || "").map(pstem)), qn: ptok(x.q).join(" ") }));
+  const pg = new Map(D.prog.map((p) => [p.id, p]));
+  PIDX = D.pq.items.map((x) => {
+    const p = pg.get(x.id) || {}, g = p.logic || {};
+    const aimTxt = [g.aim, g.logic, ...(g.steps || []), ...((g.notes || []).map((n) => n[1]))].join(" ");
+    return { x, qa: [...new Set(ptok(x.q).map(pstem))], aa: [...new Set(ptok(aimTxt).map(pstem))], ca: [...new Set(ptok(p.code || "").map(pstem))], qn: ptok(x.q).join(" ") };
+  });
   return PIDX;
 }
+// does the typed word w match the word t? (same word, word start, typed longer than word, or small spelling difference like parentheses / parenthesis)
+function pwm(w, t) {
+  if (w === t) return true;
+  if (w.length >= 2 && t.startsWith(w)) return true;
+  if (t.length >= 3 && w.length > t.length && w.startsWith(t) && w.length - t.length <= 3) return true;
+  if (w.length >= 5 && t.length >= 5) { let k = 0; const m = Math.min(w.length, t.length); while (k < m && w[k] === t[k]) k++; if (k >= Math.max(4, Math.ceil(m * 0.7)) && Math.abs(w.length - t.length) <= 3) return true; }
+  return false;
+}
+const pany = (w, arr) => { for (let i = 0; i < arr.length; i++) if (pwm(w, arr[i])) return true; return false; };
 function plistItems() {
   const base = D.pq.items.filter((x) => !PS.topic || x.topic === PS.topic);
   const raw = PS.q.trim(); if (!raw) return base;
   const idn = raw.replace(/^#?\s*(?:program\s*)?/i, "");
-  if (/^\d+$/.test(idn)) { const n = +idn, hit = base.filter((x) => String(x.id) === idn); if (hit.length) return hit; }
+  if (/^\d+$/.test(idn)) { const hit = base.filter((x) => String(x.id) === idn); if (hit.length) return hit; }
   const all = ptok(raw), full = all.join(" "), terms = all.filter((w) => !PSTOP.has(w)).map(pstem), use = terms.length ? terms : all.map(pstem);
-  const out = [];
+  if (!use.length) return base;
+  const out = []; let best = 0;
   for (const e of plIndex()) {
     if (PS.topic && e.x.topic !== PS.topic) continue;
-    let score = 0;
+    let score;
     if (e.qn === full) score = 100;
     else if (full.length > 3 && (e.qn.includes(full) || full.includes(e.qn))) score = 50;
     else {
-      let m = 0, c = 0;
-      use.forEach((w, i) => {
-        const last = i === use.length - 1, has = (set) => set.has(w) || (last && w.length >= 3 && [...set].some((t) => t.startsWith(w)));
-        if (has(e.qs)) m++; else if (has(e.cs)) c++;
-      });
-      score = (m + c * 0.5) / use.length;
-      if (score < (use.length <= 2 ? 0.5 : 0.6)) continue;
+      let sum = 0;
+      for (const w of use) { if (pany(w, e.qa)) sum += 1; else if (pany(w, e.aa)) sum += 0.7; else if (pany(w, e.ca)) sum += 0.25; }
+      score = sum / use.length;
     }
-    out.push([score, e.x]);
+    if (score > 0) { out.push([score, e.x]); if (score > best) best = score; }
   }
-  if (!out.length) {   // relaxed fallback: any word (or word start) of the query found in question or code
-    for (const e of plIndex()) {
-      if (PS.topic && e.x.topic !== PS.topic) continue;
-      let m = 0; for (const w of use) { const hit = (set) => set.has(w) || (w.length >= 3 && [...set].some((t) => t.startsWith(w) || w.startsWith(t) && t.length >= 4)); if (hit(e.qs)) m++; else if (hit(e.cs)) m += 0.5; }
-      if (m > 0) out.push([m / use.length, e.x]);
-    }
-  }
-  return out.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map((r) => r[1]);
+  const keep = best >= 0.75 ? 0.4 : 0;   // any single word shows its questions; for long queries drop the weak matches
+  return out.filter((r) => r[0] >= keep).sort((a, b) => b[0] - a[0] || a[1].q.length - b[1].q.length || a[1].id - b[1].id).map((r) => r[1]);
 }
 function plBody() {
   const all = plistItems(), pages = Math.max(1, Math.ceil(all.length / PPER));
