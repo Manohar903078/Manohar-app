@@ -105,9 +105,7 @@ const L = { step: 0, country: "", email: "", q: "", sent: null, busy: false, msg
 let COUNTRIES = [];
 function countries() {
   if (COUNTRIES.length) return COUNTRIES;
-```"
-  }
-    try {
+  try {
     const dn = new Intl.DisplayNames(["en"], { type: "region" }), A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     for (const x of A) for (const y of A) { const c = x + y; let n; try { n = dn.of(c); } catch { continue; } if (n && n !== c && !/Unknown|Region/.test(n)) COUNTRIES.push(n); }
   } catch {}
@@ -200,6 +198,7 @@ function settingsView() {
   <div class="card"><h3>♻️ Progress</h3><button class="btn sec" onclick="if(confirm('Reset all progress?')){S.theory={};S.done={};S.last=null;LS.set('theory',{});LS.set('done',{});LS.set('last',null);toast('Progress reset');render()}">Reset progress</button></div>`;
 }
 window.logout = () => { localStorage.removeItem("lc_user"); S.user = null; L.step = 0; L.sent = null; L.msg = null; render(); };
+
 // ---------- THEORY ----------
 function theoryList() {
   return hdr("Theory Notes") + `<div class="list">${D.theory.map((t) => `<button class="row" onclick="go('topic',${t.id})"><div class="em">${t.icon}</div><div class="tx"><b>${t.id}. ${esc(t.title)}</b><small>${t.quiz.length}-question quiz</small></div><span class="badge ${S.theory[t.id] ? "ok" : ""}">${S.theory[t.id] ? "✓ Passed" : "Learn"}</span></button>`).join("")}</div>`;
@@ -302,7 +301,7 @@ function progView() {
     ? `<div class="card"><h3>💻 Code</h3><pre>${hl(p.code)}</pre>${p.stdin ? `<div class="muted">Sample input:</div><pre>${esc(p.stdin)}</pre>` : ""}<h3>📤 Sample output</h3><pre class="out">${esc(p.output)}</pre></div>`
     : `<div class="card"><p class="muted">The solution for this question is being added. Try writing it yourself in the compiler!</p></div>`) +
     `<div class="btns">${p ? `<button class="btn" onclick="runProg(${q.id})">▶ Run</button><button class="btn sec" onclick="openIn(${q.id})">✏️ Edit & run</button>${p.logic ? `<button class="btn sec" id="lgb" onclick="toggleLogic()">💡 Logic</button>` : ""}` : `<button class="btn" onclick="openIn(${q.id})">✏️ Write it yourself</button>`}</div><div class="btns">${q.id > 1 ? `<button class="btn sec" onclick="go('prog',${q.id - 1},false)">← Prev</button>` : ""}${q.id < D.pq.items[D.pq.items.length - 1].id ? `<button class="btn sec" onclick="go('prog',${q.id + 1},false)">Next →</button>` : ""}</div>` + (p && p.logic ? logicCard(p.logic) : "");
-  }
+}
 function logicCard(g) {
   const li = (t) => { const m = /^(Step\s*\d+)\s*[:.\-]\s*(.*)$/i.exec(t); return m ? `<li><b>${esc(m[1])}:</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
   return `<div class="card" id="lgc" style="display:none"><h3>💡 Logic</h3>
@@ -404,7 +403,7 @@ async function pollLoop(id) {
         return; }
     } catch (e) {
       if (/ended/i.test(e.message) || ++fails > 3) { if (T.id === id) { T.running = false; tput("\n[Connection lost]\n", "td"); tstatus("Stopped", "bad"); setBtns(false); $("#tin").disabled = true; } return; }
-            await new Promise((r) => setTimeout(r, 600));
+      await new Promise((r) => setTimeout(r, 600));
     }
   }
 }
@@ -472,7 +471,7 @@ function collegeView() {
   <label class="muted">College name</label><input class="field" id="cn" placeholder="Enter your college name" value="${esc(CS.name)}" oninput="CS.name=this.value">
   <label class="muted">Course</label><div class="btns" style="margin:6px 0 12px"><button class="btn ${CS.kind === "B.Tech" ? "" : "sec"}" onclick="CS.kind='B.Tech';CS.shown=false;render()">B.Tech</button><button class="btn ${CS.kind === "Degree" ? "" : "sec"}" onclick="CS.kind='Degree';CS.shown=false;render()">Degree</button></div>
   <div class="btns" style="margin:14px 0 0"><button class="btn" style="width:100%" onclick="showCollege()">Show</button></div></div>`;
-    if (!CS.shown || !n) return hdr("Your College 🎓") + form;
+  if (!CS.shown || !n) return hdr("Your College 🎓") + form;
   const kind = CS.kind;
   if (ap && col) {
     const u = col.unis.find((x) => x.id === CS.uni) || col.unis[0], papers = col.papers[kind], p = papers[CS.set % papers.length];
