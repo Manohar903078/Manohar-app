@@ -106,8 +106,8 @@ let COUNTRIES = [];
 function countries() {
   if (COUNTRIES.length) return COUNTRIES;
 ```"
-}
-  try {
+  }
+    try {
     const dn = new Intl.DisplayNames(["en"], { type: "region" }), A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     for (const x of A) for (const y of A) { const c = x + y; let n; try { n = dn.of(c); } catch { continue; } if (n && n !== c && !/Unknown|Region/.test(n)) COUNTRIES.push(n); }
   } catch {}
@@ -302,8 +302,7 @@ function progView() {
     ? `<div class="card"><h3>💻 Code</h3><pre>${hl(p.code)}</pre>${p.stdin ? `<div class="muted">Sample input:</div><pre>${esc(p.stdin)}</pre>` : ""}<h3>📤 Sample output</h3><pre class="out">${esc(p.output)}</pre></div>`
     : `<div class="card"><p class="muted">The solution for this question is being added. Try writing it yourself in the compiler!</p></div>`) +
     `<div class="btns">${p ? `<button class="btn" onclick="runProg(${q.id})">▶ Run</button><button class="btn sec" onclick="openIn(${q.id})">✏️ Edit & run</button>${p.logic ? `<button class="btn sec" id="lgb" onclick="toggleLogic()">💡 Logic</button>` : ""}` : `<button class="btn" onclick="openIn(${q.id})">✏️ Write it yourself</button>`}</div><div class="btns">${q.id > 1 ? `<button class="btn sec" onclick="go('prog',${q.id - 1},false)">← Prev</button>` : ""}${q.id < D.pq.items[D.pq.items.length - 1].id ? `<button class="btn sec" onclick="go('prog',${q.id + 1},false)">Next →</button>` : ""}</div>` + (p && p.logic ? logicCard(p.logic) : "");
-  
-}
+  }
 function logicCard(g) {
   const li = (t) => { const m = /^(Step\s*\d+)\s*[:.\-]\s*(.*)$/i.exec(t); return m ? `<li><b>${esc(m[1])}:</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
   return `<div class="card" id="lgc" style="display:none"><h3>💡 Logic</h3>
@@ -540,5 +539,3 @@ async function loadProgs() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   render();
 })();
-  
-      
