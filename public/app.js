@@ -5,15 +5,15 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem("lc_" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("lc_" + k, JSON.stringify(v)); } catch {} },
 };
-const THEMES = [["#ff7eb6", "#8b5cf6"], ["#ff9a6c", "#e8478b"], ["#5eead4", "#6366f1"], ["#ffd36e", "#f472b6"], ["#a78bfa", "#38bdf8"], ["#fb7185", "#f59e0b"]];
+const THEMES = [["#60a5fa", "#2563eb"], ["#34d399", "#047857"], ["#fb923c", "#c2410c"], ["#22d3ee", "#0e7490"], ["#f87171", "#dc2626"], ["#facc15", "#a16207"]];
 const D = { theory: [], pq: null, prog: [], iq: null, ia: {} };
 const S = { user: LS.get("user", null), theory: LS.get("theory", {}), done: LS.get("done", {}), set: LS.get("set", { theme: 0, mode: "dark" }), last: LS.get("last", null), code: LS.get("code", null), view: "home", arg: null, ctx: null, hist: [] };
 
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.className = "show"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2400); };
 function applyTheme() {
-  const [a, b] = THEMES[S.set.theme] || THEMES[0], r = document.documentElement.style;
-  r.setProperty("--accent", a); r.setProperty("--accent2", b); document.documentElement.dataset.mode = S.set.mode;
-  document.querySelector('meta[name=theme-color]').content = S.set.mode === "dark" ? "#1d1230" : "#fff6fb";
+  const [a, b] = THEMES[S.set.theme] || THEMES[0], r = document.documentElement.style, light = S.set.mode === "light";
+  r.setProperty("--accent", light ? b : a); r.setProperty("--accent2", b); document.documentElement.dataset.mode = S.set.mode;
+  document.querySelector('meta[name=theme-color]').content = light ? "#f4f7fb" : "#0b0f17";
 }
 async function jget(u) { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }
 async function post(u, b) { const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Server error"); return j; }
@@ -65,18 +65,34 @@ window.addEventListener("popstate", () => {
   else if (S.user && S.exitWarn) { history.back(); }
 });
 lcPush();
-const NAV = [["home", "🏠", "Home"], ["theory", "📘", "Theory"], ["programs", "💻", "Programs"], ["compiler", "▶️", "Compiler"], ["interview", "🎯", "Interview"]];
-const navFor = (v) => ({ topic: "theory", plist: "programs", prog: "programs", ilist: "interview", college: "interview", settings: "home" }[v] || v);
+const IC = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
+  book: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const svgi = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+const NAV = [["home", "home", "Home"], ["course", "book", "Learn"], ["compiler", "code", "Practice"], ["settings", "user", "Profile"]];
+const navFor = (v) => ({ theory: "course", topic: "course", programs: "course", plist: "course", prog: "course", interview: "course", ilist: "course", college: "course" }[v] || v);
 function shell(inner) {
   const cur = navFor(S.view);
-  return inner + `<nav class="nav">${NAV.map(([v, i, l]) => `<button class="${cur === v ? "on" : ""}" onclick="S.hist=[];go('${v}',null,false)"><span>${i}</span>${l}</button>`).join("")}</nav>`;
+  return inner + `<nav class="nav">${NAV.map(([v, i, l]) => `<button class="${cur === v ? "on" : ""}" onclick="S.hist=[];go('${v}',null,false)">${svgi(i)}${l}</button>`).join("")}</nav>`;
 }
 const hdr = (t, extra = "") => `<div class="top"><button class="back" onclick="back()">←</button><h2>${t}</h2>${extra}</div>`;
 
 function render() {
   const a = $("#app"); applyTheme();
   if (!S.user) return (a.innerHTML = loginView());
-  const v = { home, theory: theoryList, topic: topicView, programs: progTopics, plist: progList, prog: progView, compiler: compilerView, interview: interviewSecs, ilist: interviewList, college: collegeView, settings: settingsView }[S.view] || home;
+  const v = { home, course, theory: theoryList, topic: topicView, programs: progTopics, plist: progList, prog: progView, compiler: compilerView, interview: interviewSecs, ilist: interviewList, college: collegeView, settings: settingsView }[S.view] || home;
   a.className = S.view === "compiler" ? "full" : "";
   a.innerHTML = S.view === "compiler" ? v() : shell(v());
   document.querySelectorAll("pre[data-hl]").forEach((p) => { p.innerHTML = hl(p.textContent); p.removeAttribute("data-hl"); });
@@ -86,7 +102,7 @@ function render() {
 }
 
 // ---------- ADS (small banner, only on browsing screens; never in quiz/compiler/program/chat/settings) ----------
-const AD_KEY = "9c0dc95e2432435cfa9e37aa8723c769", AD_VIEWS = ["home", "theory", "topic", "prog", "programs", "plist", "interview", "ilist", "college"];
+const AD_KEY = "9c0dc95e2432435cfa9e37aa8723c769", AD_VIEWS = ["home", "course", "theory", "topic", "prog", "programs", "plist", "interview", "ilist", "college"];
 function showAd() {
   try {
     const old = document.getElementById("adBox"); if (old) old.remove();
@@ -120,7 +136,8 @@ function loginView() {
     const list = countries().filter((c) => c.toLowerCase().includes(L.q.toLowerCase()));
     body = `<h3>Select your country</h3><input class="field" id="cq" placeholder="🔍 Search country…" value="${esc(L.q)}" oninput="L.q=this.value;cl()" autocomplete="off">
       <div class="cl" id="cl">${clHtml(list)}</div>
-      <div class="btns" style="margin:18px 0"><button class="btn" style="width:100%" ${L.country ? "" : "disabled"} onclick="L.step=1;L.msg=null;render()">Next →</button></div>`;
+      <div class="btns" style="margin:18px 0"><button class="btn" style="width:100%" ${L.country ? "" : "disabled"} onclick="L.step=1;L.msg=null;render()">Next →</button>
+      <button class="btn sec" style="width:100%" ${L.country ? "" : "disabled"} onclick="guestIn()">Continue without login</button></div>`;
   } else if (L.step === 1) {
     body = `<h3>Your Gmail address</h3><p class="muted">Country: <b>${esc(L.country)}</b> · <a href="#" onclick="L.step=0;render();return false" style="color:var(--accent)">change</a></p>
       <input class="field" id="em" type="email" inputmode="email" placeholder="you@gmail.com" value="${esc(L.email)}" autocomplete="email">${msg}
@@ -137,7 +154,8 @@ function loginView() {
   return `<div class="login"><div class="hero"><div class="hero-row" style="justify-content:center"><div><h1>Learn C Language</h1><small>Theory • Programs • Compiler • Interviews</small></div></div></div>${dots}${body}</div>`;
 }
 const clHtml = (list) => list.map((c) => `<button class="${c === L.country ? "on" : ""}" onclick="L.country=this.dataset.c;cl()" data-c="${esc(c)}">${c === L.country ? "✅ " : ""}${esc(c)}</button>`).join("") || `<div class="muted" style="padding:14px">No match</div>`;
-window.cl = () => { const list = countries().filter((c) => c.toLowerCase().includes(L.q.toLowerCase())); $("#cl").innerHTML = clHtml(list); const b = $(".login .btn"); if (b) b.disabled = !L.country; };
+window.cl = () => { const list = countries().filter((c) => c.toLowerCase().includes(L.q.toLowerCase())); $("#cl").innerHTML = clHtml(list); document.querySelectorAll(".login .btns .btn").forEach((b) => { b.disabled = !L.country; }); };
+window.guestIn = () => { S.user = { email: "guest@learnc.app", country: L.country, token: "" }; LS.set("user", S.user); S.view = "home"; S.hist = []; render(); toast("Welcome! 🎉"); };
 window.sendOtp = async () => {
   L.email = $("#em").value.trim(); L.msg = null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(L.email)) { L.msg = ["bad", "Enter a valid e-mail address."]; return render(); }
@@ -172,18 +190,33 @@ window.verify = async () => {
 };
 
 // ---------- HOME ----------
+const COURSES = [
+  { ab: "C", name: "C Language", sub: "20 topics · 2062 Qs", c: "#60a5fa", live: 1 },
+  { ab: "Py", name: "Python", sub: "Basics to projects", c: "#facc15" },
+  { ab: "DS", name: "DSA", sub: "Structures + algorithms", c: "#34d399" },
+  { ab: "JS", name: "JavaScript", sub: "Web programming", c: "#facc15" },
+  { ab: "&lt;/&gt;", name: "HTML &amp; CSS", sub: "Build web pages", c: "#fb923c" },
+];
 function home() {
-  const p = progress(), lv = level();
-  const l = S.last;
-  return `<div class="hero"><div class="hero-row"><div class="ring" style="--p:${p}"><div>${p}%</div></div><div><h1>Learn C Language</h1><span class="lvl">Level ${lv.n} · ${lv.name}</span></div></div></div>
-  <div class="toolbar"><span class="pill">✨ Hi, ${esc(S.user.email.split("@")[0])}</span><div class="icons"><button class="ic" onclick="go('settings')">⚙️</button><button class="ic" onclick="location.href='mailto:support@learnc.app?subject=Learn C feedback'">✉️</button><button class="ic" onclick="share()">↗️</button></div></div>
-  <div class="grid">
-    <button class="tile" onclick="go('theory')">${ART.book}<b>Theory Notes</b><em>${Object.keys(S.theory).length}/${D.theory.length} topics passed</em></button>
-    <button class="tile" onclick="go('programs')">${ART.code}<b>Programs</b><em>${Object.keys(S.done).length}/${D.prog.length || 100} solved</em></button>
-    <button class="tile" onclick="go('compiler')">${ART.play}<b>C Compiler</b><em>Write & run code</em></button>
-    <button class="tile" onclick="go('interview')">${ART.chat}<b>Interview Q&A</b><em>2000 questions</em></button>
-    <button class="tile wide" onclick="resume()">${ART.go}<div><b>Pick Up Where You Left Off</b><br><em>${l ? esc(l.label) : "Start your first lesson"}</em></div></button>
-    ${S.user.country === "India" ? `<button class="tile wide" onclick="go('college')">${ART.cap}<div><b>Your College</b><br><em>Important questions & sample paper</em></div></button>` : ""}
+  const p = progress(), l = S.last, nm = esc(S.user.email.split("@")[0]);
+  return `<div class="ch"><div class="ch-top"><span class="ch-hi">Hi, ${nm}</span><button class="av" onclick="go('settings')" aria-label="Profile">${esc(nm.charAt(0) || "U")}</button></div>
+  <h1>What will you learn today?</h1>
+  <button class="sbox" onclick="PS.topic=0;PS.q='';PS.page=0;go('plist',0)">${svgi("search", 20)}Search programs, topics, questions</button>
+  <button class="cont" onclick="resume()"><div class="cont-r"><div><div class="cont-k">${l ? "Continue learning" : "Start learning"}</div><div class="cont-t">${l ? esc(l.label) : "C Language · Topic 1"}</div></div><span class="cont-p">${svgi("play", 18)}</span></div><div class="cont-b"><div class="bar"><i style="width:${p}%"></i></div><b>${p}%</b></div></button>
+  <div class="sec-h"><b>Courses</b><span>${COURSES.length} courses</span></div>
+  <div class="cgrid">${COURSES.map((c) => `<button class="cc ${c.live ? "live" : ""}" style="--c:${c.c}" onclick="${c.live ? "go('course')" : "toast('" + c.name.replace(/&amp;/g, "and") + " is coming soon')"}"><div class="cc-t"><span class="cc-i">${c.ab}</span><span class="cpill ${c.live ? "live" : ""}">${c.live ? "Live" : "Soon"}</span></div><div><b>${c.name}</b><small>${c.sub}</small></div></button>`).join("")}
+  <button class="cc more" onclick="toast('More courses are on the way')">${svgi("plus")}More courses</button></div></div>`;
+}
+function course() {
+  const p = progress(), lv = level(), th = Object.keys(S.theory).length, pg = Object.keys(S.done).length;
+  const row = (go_, ic, t, sub) => `<button class="row" onclick="${go_}"><div class="em">${svgi(ic)}</div><div class="tx"><b>${t}</b><small>${sub}</small></div><span class="chev">${svgi("chev", 20)}</span></button>`;
+  return hdr("C Language") + `<div class="chero" style="--c:#60a5fa"><div class="chero-r"><span class="cc-i">C</span><div><h3>C Language</h3><p>Level ${lv.n} · ${lv.name}</p></div></div><div class="cont-b"><div class="bar"><i style="width:${p}%"></i></div><b>${p}%</b></div></div>
+  <div class="list">
+    ${row("go('theory')", "book", "Theory Notes", `${th}/${D.theory.length} topics passed · video, notes, quiz`)}
+    ${row("go('programs')", "code", "Programs", `${pg}/${D.prog.length || 100} solved`)}
+    ${row("go('compiler')", "play", "C Compiler", "Write and run code")}
+    ${row("go('interview')", "chat", "Interview Q&amp;A", "2000 questions")}
+    ${S.user.country === "India" ? row("go('college')", "cap", "Your College", "Important questions &amp; sample paper") : ""}
   </div>`;
 }
 window.share = async () => { const d = { title: "Learn C Language", text: "Learn C with theory, 2000 programs, an online compiler and interview Q&A!", url: location.origin }; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.text + " " + d.url); toast("Link copied"); } } catch {} };
@@ -194,6 +227,7 @@ window.resume = () => { if (S.last) { S.hist = [["home", null]]; go(S.last.view,
 function settingsView() {
   return hdr("Settings") + `<div class="card"><h3>🎨 Colour theme</h3><div class="sw">${THEMES.map((t, i) => `<button class="${S.set.theme === i ? "on" : ""}" style="background:linear-gradient(135deg,${t[0]},${t[1]})" onclick="S.set.theme=${i};LS.set('set',S.set);render()"></button>`).join("")}</div>
   <h3 style="margin-top:20px">🌗 Mode</h3><div class="btns" style="margin:0"><button class="btn ${S.set.mode === "dark" ? "" : "sec"}" onclick="S.set.mode='dark';LS.set('set',S.set);render()">Dark</button><button class="btn ${S.set.mode === "light" ? "" : "sec"}" onclick="S.set.mode='light';LS.set('set',S.set);render()">Light</button></div></div>
+  <div class="card"><h3>📣 Share &amp; feedback</h3><div class="btns" style="margin:0"><button class="btn sec" onclick="share()">Share app</button><button class="btn sec" onclick="location.href='mailto:support@learnc.app?subject=Learn C feedback'">Send feedback</button></div></div>
   <div class="card"><h3>👤 Account</h3><p class="muted">${esc(S.user.email)}<br>${esc(S.user.country)}</p><button class="btn sec" onclick="logout()">Log out</button></div>
   <div class="card"><h3>♻️ Progress</h3><button class="btn sec" onclick="if(confirm('Reset all progress?')){S.theory={};S.done={};S.last=null;LS.set('theory',{});LS.set('done',{});LS.set('last',null);toast('Progress reset');render()}">Reset progress</button></div>`;
 }
@@ -201,13 +235,15 @@ window.logout = () => { localStorage.removeItem("lc_user"); S.user = null; L.ste
 
 // ---------- THEORY ----------
 function theoryList() {
-  return hdr("Theory Notes") + `<div class="list">${D.theory.map((t) => `<button class="row" onclick="go('topic',${t.id})"><div class="em">${t.icon}</div><div class="tx"><b>${t.id}. ${esc(t.title)}</b><small>${t.quiz.length}-question quiz</small></div><span class="badge ${S.theory[t.id] ? "ok" : ""}">${S.theory[t.id] ? "✓ Passed" : "Learn"}</span></button>`).join("")}</div>`;
+  return hdr("Theory Notes") + `<div class="list">${D.theory.map((t) => `<button class="row ${S.theory[t.id] ? "done" : ""}" onclick="go('topic',${t.id})"><div class="em">${S.theory[t.id] ? svgi("check", 20) : t.id}</div><div class="tx"><b>${esc(t.title)}</b><small>${(D.vid || {})[t.id] ? "Video · " : ""}Notes · ${t.quiz.length}-question quiz</small></div><span class="badge ${S.theory[t.id] ? "ok" : ""}">${S.theory[t.id] ? "Passed" : "Learn"}</span></button>`).join("")}</div>`;
 }
 const QZ = { i: 0, score: 0, picked: null, run: false };
 function topicView() {
   const t = D.theory.find((x) => x.id === S.arg); remember("topic", t.id, `Theory: ${t.title}`);
   const next = D.theory.find((x) => x.id === t.id + 1);
-  return hdr(`${t.icon} ${esc(t.title)}`) + `<div class="card"><div class="notes">${t.html}</div></div>
+  const vid = (D.vid || {})[t.id];
+  const video = vid ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(vid)}?rel=0&modestbranding=1&playsinline=1" title="${esc(t.title)} video" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : `<div class="vid soon"><div>${svgi("play", 32)}<b>Video coming soon</b><small>Read the notes below</small></div></div>`;
+  return hdr(`${t.id}. ${esc(t.title)}`) + video + `<div class="card"><div class="notes">${t.html}</div></div>
   <div class="card" id="quiz">${quizHtml(t)}</div>
   <div class="btns">${next ? `<button class="btn sec" onclick="QZ.run=false;go('topic',${next.id},false)">Next topic →</button>` : ""}</div>`;
 }
@@ -534,6 +570,7 @@ async function loadProgs() {
     const noLab = (s) => String(s).replace(/\s*\((?:college )?lab programs?\)\s*$/i, ""); D.pq.items.forEach((x) => (x.q = noLab(x.q))); D.prog.forEach((x) => { if (x.q) x.q = noLab(x.q); });
     try { D.ia = await jget("/data/interview_a.json"); } catch {}
     try { D.col = await jget("/data/college.json"); } catch {}
+    try { D.vid = await jget("/data/videos.json"); } catch { D.vid = {}; }
   } catch (e) { $("#app").innerHTML = `<div class="card">Could not load the study material. Check your internet connection and reload.</div>`; return; }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   render();

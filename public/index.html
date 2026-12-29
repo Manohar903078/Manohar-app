@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1d1230">
+<meta name="theme-color" content="#0b0f17">
 <title>Learn C Language</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="description" content="Learn C programming: theory notes, 2000+ practice programs with output, online C compiler, interview questions and exam papers.">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <script>
@@ -19,13 +22,13 @@ function clean(){var p=[];try{if(navigator.serviceWorker)p.push(navigator.servic
 window.lcReset=function(){clean().then(function(){location.replace("/?r="+Date.now())})};
 setTimeout(function(){var a=document.getElementById("app");if(a&&a.innerText.trim().length>5)return;var tried=0;try{tried=sessionStorage.getItem("lc_heal")}catch(e){}
 if(!tried){try{sessionStorage.setItem("lc_heal","1")}catch(e){}clean().then(function(){location.replace("/?r="+Date.now())});return}
-if(a)a.innerHTML='<div style="padding:28px;color:#fff;font-family:sans-serif"><h3>Loading problem</h3><p style="opacity:.8;font-size:14px;word-break:break-word">'+(errs.join("<br>")||"No error captured")+'</p><button onclick="lcReset()" style="padding:12px 20px;border:0;border-radius:12px;background:#a855f7;color:#fff;font-size:16px">Reset app</button></div>'},7000)})();
+if(a)a.innerHTML='<div style="padding:28px;color:#fff;font-family:sans-serif"><h3>Loading problem</h3><p style="opacity:.8;font-size:14px;word-break:break-word">'+(errs.join("<br>")||"No error captured")+'</p><button onclick="lcReset()" style="padding:12px 20px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px">Reset app</button></div>'},7000)})();
 </script>
 
 <div id="app"></div>
 <div id="toast"></div>
 <script src="app.js"></script>
 <script src="chat.js"></script>
-<script>/* wake the free server in the background so compiler/login are ready soon */try{fetch("/?wake="+Date.now(),{cache:"no-store"}).catch(function(){})}catch(e){}</script>
+<script>/* wake the free server in the background so compiler/login are ready soon */try{fetch("/api/config",{cache:"no-store"}).catch(function(){})}catch(e){}</script>
 </body>
 </html>
