@@ -7,7 +7,7 @@ const LS = {
 };
 const THEMES = [["#60a5fa", "#2563eb"], ["#34d399", "#047857"], ["#fb923c", "#c2410c"], ["#22d3ee", "#0e7490"], ["#f87171", "#dc2626"], ["#facc15", "#a16207"]];
 const D = { theory: [], pq: null, prog: [], iq: null, ia: {} };
-const S = { user: LS.get("user", null), theory: LS.get("theory", {}), done: LS.get("done", {}), set: LS.get("set", { theme: 0, mode: "dark" }), last: LS.get("last", null), code: LS.get("code", null), view: "home", arg: null, ctx: null, hist: [] };
+const S = { user: LS.get("user", null), theory: LS.get("theory", {}), done: LS.get("done", {}), set: LS.get("set", { theme: 0, mode: "dark" }), last: LS.get("last", null), code: LS.get("code", null), view: "home", arg: null, ctx: null, hist: [], depth: 0 };
 
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.className = "show"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ""), 2400); };
 function applyTheme() {
@@ -50,21 +50,33 @@ const ART = {
 };
 
 // ---------- router ----------
+function lcPush() { try { history.pushState({ lc: 1 }, ""); } catch (e) {} }
 function go(view, arg, push = true) {
   if (view === "compiler" && arg !== "ctx") S.ctx = null;
-  if (push) S.hist.push([S.view, S.arg]);
+  if (push) {
+    if (view === S.view && arg === S.arg) return;
+    S.hist.push([S.view, S.arg]); S.depth++; lcPush();
+  }
   S.view = view; S.arg = arg; render(); window.scrollTo(0, 0);
 }
-function back() { const h = S.hist.pop(); if (h) go(h[0], h[1], false); else go("home", null, false); }
+// UI back arrow: use real browser history so the phone back button and the arrow always agree
+function back() { if (S.depth > 0) history.back(); else go("home", null, false); }
 window.go = go; window.back = back;
-// Phone back button: go one screen back inside the app instead of closing it (one spare history entry is always kept on top)
-function lcPush() { try { history.pushState({ lc: 1 }, ""); } catch (e) {} }
+// overlays (terminal, chat) take one history entry each, so phone back closes them first
+const OV = {};
+window.ovOpen = (name, closer) => { OV[name] = closer; S.hist.push(["__" + name, null]); S.depth++; lcPush(); };
+window.ovClose = (name) => { const t = S.hist[S.hist.length - 1]; if (t && t[0] === "__" + name) history.back(); else if (OV[name]) { const f = OV[name]; delete OV[name]; f(); } };
+// Phone back button: one screen at a time. One spare entry sits at the bottom so the app asks before exiting.
+document.addEventListener("click", () => { if (!S.armed) { S.armed = 1; lcPush(); } }, { once: true, capture: true });
 window.addEventListener("popstate", () => {
-  if (S.user && (S.hist.length || S.view !== "home")) { back(); lcPush(); }
-  else if (S.user && !S.exitWarn) { S.exitWarn = 1; lcPush(); toast("Press back again to exit"); setTimeout(() => { S.exitWarn = 0; }, 2000); }
-  else if (S.user && S.exitWarn) { history.back(); }
+  if (!S.user) return;
+  if (S.depth > 0) {
+    S.depth--; const h = S.hist.pop();
+    if (h && h[0].startsWith("__")) { const n = h[0].slice(2), f = OV[n]; delete OV[n]; if (f) f(); }
+    else if (h) go(h[0], h[1], false); else go("home", null, false);
+  } else if (!S.exitWarn) { S.exitWarn = 1; lcPush(); toast("Press back again to exit"); setTimeout(() => { S.exitWarn = 0; }, 2000); }
+  else history.back();
 });
-lcPush();
 const IC = {
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
   book: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5"/>',
@@ -85,7 +97,7 @@ const NAV = [["home", "home", "Home"], ["course", "book", "Learn"], ["compiler",
 const navFor = (v) => ({ theory: "course", topic: "course", programs: "course", plist: "course", prog: "course", interview: "course", ilist: "course", college: "course" }[v] || v);
 function shell(inner) {
   const cur = navFor(S.view);
-  return inner + `<nav class="nav">${NAV.map(([v, i, l]) => `<button class="${cur === v ? "on" : ""}" onclick="S.hist=[];go('${v}',null,false)">${svgi(i)}${l}</button>`).join("")}</nav>`;
+  return inner + `<nav class="nav">${NAV.map(([v, i, l]) => `<button class="${cur === v ? "on" : ""}" onclick="go('${v}',null)">${svgi(i)}${l}</button>`).join("")}</nav>`;
 }
 const hdr = (t, extra = "") => `<div class="top"><button class="back" onclick="back()">←</button><h2>${t}</h2>${extra}</div>`;
 
@@ -155,7 +167,7 @@ function loginView() {
 }
 const clHtml = (list) => list.map((c) => `<button class="${c === L.country ? "on" : ""}" onclick="L.country=this.dataset.c;cl()" data-c="${esc(c)}">${c === L.country ? "✅ " : ""}${esc(c)}</button>`).join("") || `<div class="muted" style="padding:14px">No match</div>`;
 window.cl = () => { const list = countries().filter((c) => c.toLowerCase().includes(L.q.toLowerCase())); $("#cl").innerHTML = clHtml(list); document.querySelectorAll(".login .btns .btn").forEach((b) => { b.disabled = !L.country; }); };
-window.guestIn = () => { S.user = { email: "guest@learnc.app", country: L.country, token: "" }; LS.set("user", S.user); S.view = "home"; S.hist = []; render(); toast("Welcome! 🎉"); };
+window.guestIn = () => { S.user = { email: "guest@learnc.app", country: L.country, token: "" }; LS.set("user", S.user); S.view = "home"; S.hist = []; S.depth = 0; render(); toast("Welcome! 🎉"); };
 window.sendOtp = async () => {
   L.email = $("#em").value.trim(); L.msg = null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(L.email)) { L.msg = ["bad", "Enter a valid e-mail address."]; return render(); }
@@ -176,7 +188,7 @@ window.gInit = async () => {
   } catch {}
 };
 window.gDone = async (resp) => {
-  try { const r = await post("/api/google", { credential: resp.credential }); S.user = { email: r.email, country: L.country, token: r.token }; LS.set("user", S.user); S.view = "home"; S.hist = []; render(); toast("Welcome! 🎉"); }
+  try { const r = await post("/api/google", { credential: resp.credential }); S.user = { email: r.email, country: L.country, token: r.token }; LS.set("user", S.user); S.view = "home"; S.hist = []; S.depth = 0; render(); toast("Welcome! 🎉"); }
   catch (e) { L.msg = ["bad", e.message]; render(); }
 };
 window.otpIn = (el) => { el.value = el.value.replace(/\D/g, ""); if (el.value && el.nextElementSibling) el.nextElementSibling.focus(); };
@@ -185,7 +197,7 @@ window.otpPaste = (e) => { const t = (e.clipboardData.getData("text") || "").rep
 window.verify = async () => {
   const code = [...document.querySelectorAll(".otp input")].map((x) => x.value).join("");
   if (code.length !== 6) { L.msg = ["bad", "Enter all 6 digits."]; return render(); }
-  try { const r = await post("/api/verify-otp", { email: L.email, code }); S.user = { email: L.email, country: L.country, token: r.token }; LS.set("user", S.user); S.view = "home"; S.hist = []; render(); toast("Welcome! 🎉"); }
+  try { const r = await post("/api/verify-otp", { email: L.email, code }); S.user = { email: L.email, country: L.country, token: r.token }; LS.set("user", S.user); S.view = "home"; S.hist = []; S.depth = 0; render(); toast("Welcome! 🎉"); }
   catch (e) { L.msg = ["bad", e.message]; render(); }
 };
 
@@ -221,7 +233,7 @@ function course() {
 }
 window.share = async () => { const d = { title: "Learn C Language", text: "Learn C with theory, 2000 programs, an online compiler and interview Q&A!", url: location.origin }; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.text + " " + d.url); toast("Link copied"); } } catch {} };
 const remember = (view, arg, label) => { S.last = { view, arg, label }; LS.set("last", S.last); };
-window.resume = () => { if (S.last) { S.hist = [["home", null]]; go(S.last.view, S.last.arg, false); } else go("theory"); };
+window.resume = () => { if (S.last) go(S.last.view, S.last.arg); else go("theory"); };
 
 // ---------- SETTINGS ----------
 function settingsView() {
@@ -410,7 +422,7 @@ const tput = (txt, cls) => { const o = $("#tout"); if (!txt) return; const stick
 const tstatus = (txt, cls = "") => { const b = $("#tst"); b.textContent = txt; b.className = "badge " + cls; };
 function termOpen(code, title, ctx, hint) {
   T.code = code; T.ctx = ctx || null;
-  const t = termEl(); t.classList.add("on"); document.documentElement.style.overflow = "hidden";
+  const t = termEl(); if (!OV.term) ovOpen("term", doTermClose); t.classList.add("on"); document.documentElement.style.overflow = "hidden";
   $("#tt").textContent = title;
   const sample = ctx ? (D.prog.find((x) => x.id === ctx) || {}).stdin : "";
   $("#thint").innerHTML = sample ? `💡 Sample input: <b>${esc(sample.replace(/\n/g, " ⏎ "))}</b> — but you can type any value you like.` : "";
@@ -451,7 +463,8 @@ window.termSend = () => {
 window.termEof = () => { if (T.running && T.id) { tput("^D\n", "ti"); post("/api/run/input", { id: T.id, eof: true }).catch(() => {}); } };
 window.termStop = () => { if (T.id) post("/api/run/stop", { id: T.id }).catch(() => {}); };
 window.termRestart = () => termStart();
-window.termClose = () => { const id = T.id; T.running = false; T.id = null; if (id) post("/api/run/stop", { id }).catch(() => {}); $("#term").classList.remove("on"); document.documentElement.style.overflow = ""; render(); };
+const doTermClose = () => { const id = T.id; T.running = false; T.id = null; if (id) post("/api/run/stop", { id }).catch(() => {}); $("#term").classList.remove("on"); document.documentElement.style.overflow = ""; render(); };
+window.termClose = () => ovClose("term");
 
 // ---------- INTERVIEW ----------
 function interviewSecs() {

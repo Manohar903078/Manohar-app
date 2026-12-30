@@ -376,8 +376,9 @@
   const chipsHtml = (c) => (c && c.length ? `<div class="aiC">${c.map((x) => `<button data-q="${esc(x).replace(/"/g, "&quot;")}">${esc(cut(x, 60))}</button>`).join("")}</div>` : "");
   const hello = () => add("a", "Hi! Ask me anything about C 😊<br><small>Works even without internet.</small>" + chipsHtml(["What is a pointer?", "Compiler vs interpreter", "Fibonacci program", "Escape sequences"]));
   hello();
-  fab.onclick = () => { box.classList.add("on"); fab.style.display = "none"; load(); setTimeout(() => $i.focus(), 100); };
-  box.querySelector("#aiX").onclick = () => { box.classList.remove("on"); fab.style.display = "grid"; };
+  const closeChat = () => { box.classList.remove("on"); fab.style.display = "grid"; };
+  fab.onclick = () => { if (window.ovOpen) ovOpen("chat", closeChat); box.classList.add("on"); fab.style.display = "none"; load(); setTimeout(() => $i.focus(), 100); };
+  box.querySelector("#aiX").onclick = () => { if (window.ovClose) ovClose("chat"); else closeChat(); };
   box.querySelector("#aiClr").onclick = () => { hist = []; $m.innerHTML = ""; hello(); };
   $m.addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (b) ask(b.dataset.q); });
   box.querySelector("#aiForm").onsubmit = (e) => { e.preventDefault(); const q = $i.value.trim(); $i.value = ""; if (q) ask(q); };
