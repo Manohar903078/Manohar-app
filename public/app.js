@@ -203,7 +203,7 @@ window.verify = async () => {
 
 // ---------- HOME ----------
 const COURSES = [
-  { ab: "C", name: "C Language", sub: "20 topics · 2062 Qs", c: "#60a5fa", live: 1 },
+  { ab: "C", name: "C Language", sub: "28 topics · 2062 Qs", c: "#60a5fa", live: 1 },
   { ab: "Py", name: "Python", sub: "Basics to projects", c: "#facc15" },
   { ab: "DS", name: "DSA", sub: "Structures + algorithms", c: "#34d399" },
   { ab: "JS", name: "JavaScript", sub: "Web programming", c: "#facc15" },
@@ -247,15 +247,15 @@ window.logout = () => { localStorage.removeItem("lc_user"); S.user = null; L.ste
 
 // ---------- THEORY ----------
 function theoryList() {
-  return hdr("Theory Notes") + `<div class="list">${D.theory.map((t) => `<button class="row ${S.theory[t.id] ? "done" : ""}" onclick="go('topic',${t.id})"><div class="em">${S.theory[t.id] ? svgi("check", 20) : t.id}</div><div class="tx"><b>${esc(t.title)}</b><small>${(D.vid || {})[t.id] ? "Video · " : ""}Notes · ${t.quiz.length}-question quiz</small></div><span class="badge ${S.theory[t.id] ? "ok" : ""}">${S.theory[t.id] ? "Passed" : "Learn"}</span></button>`).join("")}</div>`;
+  return hdr("Theory Notes") + `<div class="list">${D.theory.map((t, ti) => `<button class="row ${S.theory[t.id] ? "done" : ""}" onclick="go('topic',${t.id})"><div class="em">${S.theory[t.id] ? svgi("check", 20) : ti + 1}</div><div class="tx"><b>${esc(t.title)}</b><small>${(D.vid || {})[t.id] ? "Video · " : ""}Notes · ${t.quiz.length}-question quiz</small></div><span class="badge ${S.theory[t.id] ? "ok" : ""}">${S.theory[t.id] ? "Passed" : "Learn"}</span></button>`).join("")}</div>`;
 }
 const QZ = { i: 0, score: 0, picked: null, run: false };
 function topicView() {
   const t = D.theory.find((x) => x.id === S.arg); remember("topic", t.id, `Theory: ${t.title}`);
-  const next = D.theory.find((x) => x.id === t.id + 1);
+  const ti = D.theory.indexOf(t), next = D.theory[ti + 1];
   const vid = (D.vid || {})[t.id];
   const video = vid ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(vid)}?rel=0&modestbranding=1&playsinline=1" title="${esc(t.title)} video" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : `<div class="vid soon"><div>${svgi("play", 32)}<b>Video coming soon</b><small>Read the notes below</small></div></div>`;
-  return hdr(`${t.id}. ${esc(t.title)}`) + video + `<div class="card"><div class="notes">${t.html}</div></div>
+  return hdr(`${ti + 1}. ${esc(t.title)}`) + video + `<div class="card"><div class="notes">${t.html}</div></div>
   <div class="card" id="quiz">${quizHtml(t)}</div>
   <div class="btns">${next ? `<button class="btn sec" onclick="QZ.run=false;go('topic',${next.id},false)">Next topic →</button>` : ""}</div>`;
 }
@@ -570,16 +570,6 @@ async function loadProgs() {
   try {
     const [th, pq, pr, iq] = await Promise.all([jget("/data/theory.json"), jget("/data/practice_q.json"), loadProgs(), jget("/data/interview_q.json")]);
     D.theory = th; D.pq = pq; D.prog = pr; D.iq = iq;
-    // add realloc() and free() to the Dynamic Memory Allocation topic (same style as malloc()/calloc()), only if they are not there yet
-    try {
-      const dm = D.theory.find((t) => /dynamic memory/i.test(t.title));
-      if (dm) {
-        if (!/realloc\(\)/i.test(dm.html)) dm.html += '<p><b>realloc():</b>- | Header file: &lt;alloc.h&gt;</p><p>It is used to change (increase or decrease) the size of a memory block that was already allocated by malloc() or calloc(). The old values are kept.</p><pre class="code">sy:-   void *realloc(void *ptr, size_t newsize);\n\neg:   p=(int *)realloc(p, n*sizeof(int));  //resize the block to n locations</pre><p>NOTE:- If the block cannot be extended in the same place, realloc() allocates a new block, copies the old data into it and frees the old block. It returns NULL if memory is not available.</p>';
-        if (!/<b>free\(\)/i.test(dm.html)) dm.html += '<p><b>free():</b>- | Header file: &lt;alloc.h&gt;</p><p>It is used to release (de-allocate) the memory that was allocated by malloc(), calloc() or realloc(), so that the memory can be used again.</p><pre class="code">sy:-   void free(void *ptr);\n\neg:   free(p);\n      p=NULL;   //good practice: avoids a dangling pointer</pre><p>NOTE:- Pass free() only the pointer returned by malloc(), calloc() or realloc(). Freeing the same pointer twice is an error.</p>';
-        if (dm.quiz && !dm.quiz.some((q) => /realloc/i.test(q.q))) dm.quiz.push({ q: "Function used to change the size of already allocated memory…", opts: ["realloc()", "malloc()", "free()", "sizeof()"], a: 0 });
-      }
-    } catch (e) {}
-    D.theory.forEach((t) => { if (/calloc\(\)/.test(t.html) && /malloc\(\)/.test(t.html) && !/realloc\(\):/.test(t.html)) t.html += "<p><b>realloc():</b>- | &lt;alloc.h&gt;</p><p>It is used to change (increase or decrease) the size of a memory block which was already allocated by malloc() or calloc(). The old values are kept.</p><pre class=\"code\">sy:-   void *realloc(void *ptr, size_t newsize);\n\neg:   p=(int *)realloc(p, n*sizeof(int));</pre><p>NOTE:- realloc() may move the block to a new place, so always store the returned address in the pointer. If memory is not available it returns NULL. If ptr is NULL, realloc() works like malloc().</p><p><b>free():</b>- | &lt;alloc.h&gt;</p><p>It is used to release (de-allocate) the memory which was allocated by malloc(), calloc() or realloc(), so that it can be used again.</p><pre class=\"code\">sy:-   void free(void *ptr);\n\neg:   free(p);</pre><p>NOTE:- Free only that memory which was allocated dynamically. Do not free the same pointer twice. After free(p) the pointer p becomes a dangling pointer, so assign p=NULL.</p><h4>Program (malloc, realloc and free)</h4><pre class=\"code\">#include &lt;stdio.h&gt;\n#include &lt;conio.h&gt;\n#include &lt;stdlib.h&gt;\nvoid main()\n{\n    int *p, n, i, sum = 0;\n    clrscr();\n    printf(\"Enter number of elements : \");\n    scanf(\"%d\", &amp;n);\n    p = (int *)malloc(n * sizeof(int));      /* step 1: allocate for n integers */\n    if (p == NULL)\n    {\n        printf(\"Memory not available\");\n        getch();\n        exit(0);\n    }\n    printf(\"Enter %d numbers : \", n);\n    for (i = 0; i &lt; n; i++)\n        scanf(\"%d\", &amp;p[i]);\n    n = n + 2;                                /* step 2: need 2 more locations */\n    p = (int *)realloc(p, n * sizeof(int));   /* old values are kept */\n    printf(\"Enter 2 more numbers : \");\n    scanf(\"%d %d\", &amp;p[n - 2], &amp;p[n - 1]);\n    for (i = 0; i &lt; n; i++)\n        sum = sum + p[i];\n    printf(\"Sum of %d numbers = %d\", n, sum);\n    free(p);                                  /* step 3: release the memory */\n    p = NULL;\n    getch();\n}\n</pre>"; });
     const noLab = (s) => String(s).replace(/\s*\((?:college )?lab programs?\)\s*$/i, ""); D.pq.items.forEach((x) => (x.q = noLab(x.q))); D.prog.forEach((x) => { if (x.q) x.q = noLab(x.q); });
     try { D.ia = await jget("/data/interview_a.json"); } catch {}
     try { D.col = await jget("/data/college.json"); } catch {}
